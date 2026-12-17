@@ -1,0 +1,100 @@
+modules:
+  jira:issuePanel:
+    - key: hindsight-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Hindsight
+      icon: resource:icons;hindsight.svg
+
+  rovo:agent:
+    - key: hindsight-agent
+      name: Hindsight
+      description: Rebuilds what happened on a Jira incident, finds similar past incidents, and drafts a blameless postmortem.
+      icon: resource:icons;hindsight.svg
+      prompt: resource:agent;prompt.txt
+      conversationStarters:
+        - What happened on this incident?
+        - Have we seen this problem before?
+        - Draft a blameless postmortem for this issue
+        - Where did we lose the most time?
+      actions:
+        - get-incident-timeline
+        - find-similar-incidents
+        - post-postmortem
+
+  rovo:mcp:
+    - key: hindsight-mcp
+      name: Hindsight
+      tools:
+        - get-incident-timeline
+        - find-similar-incidents
+
+  action:
+    - key: get-incident-timeline
+      name: Get incident timeline
+      function: getIncidentTimeline
+      actionVerb: GET
+      description: Rebuild the chronological timeline of a Jira issue (status, owner and priority changes, comments, reopenings) with response and resolution metrics.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example OPS-123. Use the issue the user is viewing if they do not name one.
+    - key: find-similar-incidents
+      name: Find similar incidents
+      function: findSimilarIncidents
+      actionVerb: GET
+      description: Find resolved Jira issues from the last year that share keywords, labels or components with an issue, and how each one ended.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key to compare against, for example OPS-123.
+    - key: post-postmortem
+      name: Post postmortem
+      function: postPostmortem
+      actionVerb: CREATE
+      description: Post an approved postmortem as a comment on the Jira issue. Only call after the user has reviewed the draft and asked to post it.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key to comment on, for example OPS-123.
+        postmortem:
+          title: Postmortem text
+          type: string
+          required: true
+          description: The full postmortem in light Markdown (headings with #, bullets with -), exactly as the user approved it.
+
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: getIncidentTimeline
+      handler: index.getIncidentTimeline
+    - key: findSimilarIncidents
+      handler: index.findSimilarIncidents
+    - key: postPostmortem
+      handler: index.postPostmortem
+
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+  - key: icons
+    path: resources/icons
+  - key: agent
+    path: resources/agent
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs22.x
